@@ -4,6 +4,18 @@ All notable changes to cloofy. The format follows [Keep a Changelog](https://kee
 
 ## [Unreleased]
 
+## [0.5.4] - 2026-12-04
+
+Home in the order you want, and the latest security fixes.
+
+### Added
+
+- **Move a shelf on Home.** The menu of anything on a shelf (<kbd>.</kbd> or a right-click) has **Move shelf to the top** and **Move shelf to the bottom**, next to **Hide this shelf**, on both services. A shelf moved there stays there after a restart, above or below the ones moved before it, so "Covers and remixes" no longer greets you first. **Shelf order** on the Settings page puts them all back, and `shelf_order` in `config.toml` takes the titles by hand ([#31](https://github.com/parda21/cloofy/issues/31)).
+
+### Security
+
+- **URLs.** The library cloofy reads links with is updated to 2.5.9, which no longer runs out of stack on a link made of thousands of nested `blob:` URLs (RUSTSEC-2026-0592).
+
 ## [0.5.3] - 2026-11-12
 
 What you asked for: every song at the same loudness, shelves you can hide, cloofy in the app menu on Linux, and a YouTube Music sign-in that lasts.
@@ -180,7 +192,8 @@ The first release.
 - **Session restore.** The page, the selection and the last track come back after a restart.
 - **Installer.** It sets everything up step by step.
 
-[Unreleased]: https://github.com/parda21/cloofy/compare/v0.5.3...HEAD
+[Unreleased]: https://github.com/parda21/cloofy/compare/v0.5.4...HEAD
+[0.5.4]: https://github.com/parda21/cloofy/compare/v0.5.3...v0.5.4
 [0.5.3]: https://github.com/parda21/cloofy/compare/v0.5.2...v0.5.3
 [0.5.2]: https://github.com/parda21/cloofy/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/parda21/cloofy/compare/v0.5.0...v0.5.1
