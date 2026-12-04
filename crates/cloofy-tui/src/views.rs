@@ -334,6 +334,8 @@ pub const SONG_ROWS: usize = 4;
 pub struct HomeView {
     pub id: u64,
     pub home: Option<Home>,
+    /// The Home shown as the service sent it, before the user's hidden and moved shelves.
+    loaded: Option<Home>,
     pub loading: bool,
     pub error: Option<String>,
     /// The cursor is on the chips above the shelves, at this one.
@@ -397,6 +399,7 @@ impl HomeView {
         let filter = cached.as_ref().and_then(Home::chip).cloned();
         Self {
             id,
+            loaded: cached.clone(),
             home: cached,
             loading: true,
             error: None,
@@ -453,20 +456,21 @@ impl HomeView {
         Some(shelf.title.trim()).filter(|title| !shelf.shortcuts && !title.is_empty())
     }
 
-    /// Whether this view shows the whole Home rather than a chip's.
-    pub fn is_whole(&self) -> bool {
-        self.filter.is_none()
+    /// Shows a Home as the service sent it, arranged as `layout` says.
+    pub fn show(&mut self, home: Home, layout: &ShelfLayout) {
+        self.set_home(home.clone().arranged(layout));
+        self.loaded = Some(home);
     }
 
-    /// Arranges the shelves shown as `layout` says. The whole Home starts again from `loaded`,
-    /// as it came from the service, so shelves no longer hidden come back; a chip's Home from
-    /// what it shows.
-    pub fn arrange(&mut self, loaded: Option<&Home>, layout: &ShelfLayout) {
-        let Some(home) = loaded.filter(|_| self.is_whole()).or(self.home.as_ref()).cloned() else { return };
+    /// Arranges the Home shown again, from the way the service sent it, so shelves no longer
+    /// hidden or moved are back where the service had them.
+    pub fn arrange(&mut self, layout: &ShelfLayout) {
+        let Some(home) = self.loaded.clone() else { return };
         // A chip's Home may still be on its way: what it falls back to and the wait stay.
         let (fallback, loading) = (self.fallback.clone(), self.loading);
+        let loaded = self.loaded.take();
         self.set_home(home.arranged(layout));
-        (self.fallback, self.loading) = (fallback, loading);
+        (self.fallback, self.loading, self.loaded) = (fallback, loading, loaded);
     }
 
     /// Shows a newer Home. Shelves and cards are found again by URI, so the selection and
@@ -490,6 +494,7 @@ impl HomeView {
             self.shelf = shelf;
         }
         self.fallback = None;
+        self.loaded = None;
         self.home = Some(home);
         self.loading = false;
         self.error = None;
@@ -879,6 +884,27 @@ mod tests {
             items: items.iter().map(item).collect(),
             ..Default::default()
         }
+    }
+
+    /// From the review on #38: a chip's Home has no copy in the cache to start again from.
+    #[test]
+    fn a_home_goes_back_to_the_services_order_from_what_it_shows() {
+        let order =
+            |view: &HomeView| view.home.as_ref().unwrap().shelves.iter().map(|s| s.uri.clone()).collect::<Vec<_>>();
+        let relax = Chip { title: "Relax".into(), id: "chip-Relax".into(), selected: true };
+        let sent = Home {
+            chips: vec![relax],
+            shelves: vec![shelf("a", &["1"]), shelf("b", &["2"]), shelf("c", &["3"])],
+            ..Home::default()
+        };
+        let mut view = HomeView::new(1, None);
+        let moved = ShelfLayout { top: vec!["c".into()], hidden: vec!["a".into()], ..ShelfLayout::default() };
+        view.show(sent, &moved);
+        assert_eq!(order(&view), ["c", "b"]);
+        view.arrange(&ShelfLayout { top: vec!["b".into()], ..ShelfLayout::default() });
+        assert_eq!(order(&view), ["b", "a", "c"]);
+        view.arrange(&ShelfLayout::default());
+        assert_eq!(order(&view), ["a", "b", "c"]);
     }
 
     #[test]

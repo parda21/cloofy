@@ -80,12 +80,11 @@ impl Browsing {
         std::iter::once(&mut self.view).chain(self.history.iter_mut())
     }
 
-    /// Arranges this service's Home pages as `layout` says, see [`HomeView::arrange`].
+    /// Arranges this service's Home pages as `layout` says.
     pub(super) fn arrange_home(&mut self, layout: &ShelfLayout) {
-        let loaded = self.home_cache.clone();
         for view in self.views_mut() {
             if let View::Home(home) = view {
-                home.arrange(loaded.as_ref(), layout);
+                home.arrange(layout);
             }
         }
     }

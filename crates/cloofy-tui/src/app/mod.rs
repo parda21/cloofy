@@ -1483,7 +1483,7 @@ impl App {
                     return false;
                 }
                 match result {
-                    Ok(home) => v.set_home(home.arranged(&layout)),
+                    Ok(home) => v.show(home, &layout),
                     // The Home before the chip stays, so the failure is said at the bottom.
                     Err(err) => match v.chip_failed() {
                         Some(failed) => self.error(format!("Couldn't load {failed}: {err}")),
@@ -3248,8 +3248,8 @@ impl App {
 
     fn open_home(&mut self) {
         let id = self.next_id();
-        let cached = self.home_cache.clone().map(|home| home.arranged(&self.prefs.shelves));
-        let mut view = HomeView::new(id, cached);
+        let mut view = HomeView::new(id, self.home_cache.clone());
+        view.arrange(&self.prefs.shelves);
         if self.home_fetched_at.is_some_and(|at| at.elapsed() < HOME_FRESH) {
             view.loading = false;
         } else {

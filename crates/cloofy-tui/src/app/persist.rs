@@ -47,6 +47,7 @@ impl App {
             }
             if let View::Home(v) = &mut self.view {
                 *v = HomeView::new(v.id, Some(home.clone()));
+                v.arrange(&self.prefs.shelves);
             }
             self.home_cache = Some(home);
         }

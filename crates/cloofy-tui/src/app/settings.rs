@@ -148,8 +148,9 @@ impl App {
             shelves.hidden.push(title.clone());
         }
         self.arrange_homes();
-        self.save_setting(Setting::HiddenShelves);
-        self.notice(format!("Hid “{title}” · Settings brings it back"));
+        if self.save_setting(Setting::HiddenShelves) {
+            self.notice(format!("Hid “{title}” · Settings brings it back"));
+        }
     }
 
     /// Shows the shelf titled `title` first on Home from now on, above those moved there
@@ -164,36 +165,40 @@ impl App {
             shelves.bottom.push(title.clone());
         }
         self.arrange_homes();
-        self.save_setting(Setting::ShelfOrder);
-        let place = if top { "top" } else { "bottom" };
-        self.notice(format!("Moved “{title}” to the {place} · Settings puts it back"));
+        // A setting that couldn't be saved says so instead.
+        if self.save_setting(Setting::ShelfOrder) {
+            let place = if top { "top" } else { "bottom" };
+            self.notice(format!("Moved “{title}” to the {place} · Settings puts it back"));
+        }
     }
 
     /// Arranges every Home shown, of every service, as the settings say: a title may be on
-    /// more than one Home. Those of the whole Home start again from what they were loaded
-    /// with, so shelves shown again come back; a chip's Home has them back the next time it
-    /// loads.
+    /// more than one Home.
     fn arrange_homes(&mut self) {
         let layout = self.prefs.shelves.clone();
         for parked in self.parked.values_mut() {
             parked.arrange_home(&layout);
         }
-        let loaded = self.home_cache.clone();
         for view in std::iter::once(&mut self.view).chain(self.history.iter_mut()) {
             if let View::Home(home) = view {
-                home.arrange(loaded.as_ref(), &layout);
+                home.arrange(&layout);
             }
         }
     }
 
-    /// Writes `setting` to the config file. The demo keeps changes until it closes.
-    pub(super) fn save_setting(&mut self, setting: Setting) {
+    /// Writes `setting` to the config file, and says so when that fails. The demo keeps
+    /// changes until it closes. Returns whether the setting is kept.
+    pub(super) fn save_setting(&mut self, setting: Setting) -> bool {
         if self.demo {
-            return;
+            return true;
         }
         let (key, value) = self.prefs.entry(setting);
-        if let Err(err) = config::store(&self.paths, key, value) {
-            self.error(format!("{err:#}"));
+        match config::store(&self.paths, key, value) {
+            Ok(()) => true,
+            Err(err) => {
+                self.error(format!("{err:#}"));
+                false
+            }
         }
     }
 

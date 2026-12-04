@@ -12,6 +12,10 @@ Home in the order you want, and the latest security fixes.
 
 - **Move a shelf on Home.** The menu of anything on a shelf (<kbd>.</kbd> or a right-click) has **Move shelf to the top** and **Move shelf to the bottom**, next to **Hide this shelf**, on both services. A shelf moved there stays there after a restart, above or below the ones moved before it, so "Covers and remixes" no longer greets you first. **Shelf order** on the Settings page puts them all back, and `shelf_order` in `config.toml` takes the titles by hand ([#31](https://github.com/parda21/cloofy/issues/31)).
 
+### Fixed
+
+- **Hidden shelves at start.** The Home cloofy shows at once from the last run, while the new one loads, left out none of the shelves you hid; now it does, and keeps the ones you moved in their place.
+
 ### Security
 
 - **URLs.** The library cloofy reads links with is updated to 2.5.9, which no longer runs out of stack on a link made of thousands of nested `blob:` URLs (RUSTSEC-2026-0592).
