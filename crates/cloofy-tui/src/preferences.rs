@@ -1,7 +1,10 @@
 //! What people set on the Settings page. Every change goes to `config.toml` right away, so
 //! nobody has to edit it by hand, and what's in the file shows up here.
 
-use cloofy_core::config::{Config, Value};
+use cloofy_core::{
+    config::{Config, InlineTable, Value},
+    home::ShelfLayout,
+};
 use cloofy_os::settings::Settings;
 
 use crate::{
@@ -17,8 +20,8 @@ pub struct Preferences {
     pub crossfade: u64,
     /// Every song at about the same loudness.
     pub normalize: bool,
-    /// Titles of the shelves Home leaves out.
-    pub hidden_shelves: Vec<String>,
+    /// The shelves Home leaves out, and those it shows first or last.
+    pub shelves: ShelfLayout,
     pub covers: bool,
     pub images: ImageProtocol,
     pub colors: ColorChoice,
@@ -40,7 +43,11 @@ impl Preferences {
         Self {
             crossfade: config.crossfade.unwrap_or(0).min(12),
             normalize: config.normalize_volume == Some(true),
-            hidden_shelves: config.hidden_shelves.clone().unwrap_or_default(),
+            shelves: ShelfLayout {
+                hidden: config.hidden_shelves.clone().unwrap_or_default(),
+                top: config.shelf_order.as_ref().map(|order| order.top.clone()).unwrap_or_default(),
+                bottom: config.shelf_order.as_ref().map(|order| order.bottom.clone()).unwrap_or_default(),
+            },
             covers: config.covers != Some(false),
             images: config.images.as_deref().and_then(ImageProtocol::parse).unwrap_or_default(),
             colors: match config.colors.as_deref() {
@@ -81,8 +88,12 @@ impl Preferences {
             Setting::Crossfade if self.crossfade == 0 => "Off".to_owned(),
             Setting::Crossfade => format!("{} s", self.crossfade),
             Setting::Normalize => on_off(self.normalize),
-            Setting::HiddenShelves if self.hidden_shelves.is_empty() => "None".to_owned(),
-            Setting::HiddenShelves => format!("{} hidden", self.hidden_shelves.len()),
+            Setting::HiddenShelves if self.shelves.hidden.is_empty() => "None".to_owned(),
+            Setting::HiddenShelves => format!("{} hidden", self.shelves.hidden.len()),
+            Setting::ShelfOrder => match self.shelves.top.len() + self.shelves.bottom.len() {
+                0 => "As sent".to_owned(),
+                moved => format!("{moved} moved"),
+            },
             Setting::Covers => on_off(self.covers),
             Setting::Images => self.images.label().to_owned(),
             Setting::Colors => self.colors.label().to_owned(),
@@ -103,6 +114,7 @@ impl Preferences {
             Setting::UpdateCheck => Some(self.update_check),
             Setting::Crossfade
             | Setting::HiddenShelves
+            | Setting::ShelfOrder
             | Setting::Images
             | Setting::Colors
             | Setting::Accent
@@ -117,7 +129,9 @@ impl Preferences {
             Setting::Crossfade => self.crossfade = cycle(&CROSSFADE_STEPS, &self.crossfade, forward),
             Setting::Normalize => self.normalize = !self.normalize,
             // Its one choice: every shelf shown again.
-            Setting::HiddenShelves => self.hidden_shelves.clear(),
+            Setting::HiddenShelves => self.shelves.hidden.clear(),
+            // Its one choice too: the service's order.
+            Setting::ShelfOrder => (self.shelves.top, self.shelves.bottom) = (Vec::new(), Vec::new()),
             Setting::Covers => self.covers = !self.covers,
             Setting::Images => self.images = cycle(&ImageProtocol::ALL, &self.images, forward),
             Setting::Colors => self.colors = cycle(&ColorChoice::ALL, &self.colors, forward),
@@ -136,11 +150,22 @@ impl Preferences {
         match setting {
             Setting::Crossfade => ("crossfade", (self.crossfade > 0).then(|| Value::from(self.crossfade as i64))),
             Setting::Normalize => ("normalize_volume", self.normalize.then(|| Value::from(true))),
-            Setting::HiddenShelves => (
-                "hidden_shelves",
-                (!self.hidden_shelves.is_empty())
-                    .then(|| self.hidden_shelves.iter().map(String::as_str).collect::<Value>()),
-            ),
+            Setting::HiddenShelves => {
+                ("hidden_shelves", (!self.shelves.hidden.is_empty()).then(|| titles(&self.shelves.hidden)))
+            }
+            Setting::ShelfOrder => ("shelf_order", {
+                let (top, bottom) = (&self.shelves.top, &self.shelves.bottom);
+                (!top.is_empty() || !bottom.is_empty()).then(|| {
+                    let mut order = InlineTable::new();
+                    if !top.is_empty() {
+                        order.insert("top", titles(top));
+                    }
+                    if !bottom.is_empty() {
+                        order.insert("bottom", titles(bottom));
+                    }
+                    Value::from(order)
+                })
+            }),
             Setting::Covers => ("covers", off(self.covers)),
             Setting::Images => (
                 "images",
@@ -156,6 +181,11 @@ impl Preferences {
     }
 }
 
+/// Shelf titles as a list in the config file.
+fn titles(titles: &[String]) -> Value {
+    titles.iter().map(String::as_str).collect()
+}
+
 /// The item after (or before) `current` in `items`, wrapping around.
 fn cycle<T: Clone + PartialEq>(items: &[T], current: &T, forward: bool) -> T {
     let index = items.iter().position(|item| item == current).unwrap_or(0);
@@ -169,6 +199,7 @@ pub enum Setting {
     Crossfade,
     Normalize,
     HiddenShelves,
+    ShelfOrder,
     Covers,
     Images,
     Colors,
@@ -182,7 +213,7 @@ pub enum Setting {
 /// The Settings page: section titles with their settings, in order.
 pub const SECTIONS: [(&str, &[Setting]); 5] = [
     ("Playback", &[Setting::Crossfade, Setting::Normalize]),
-    ("Home", &[Setting::HiddenShelves]),
+    ("Home", &[Setting::HiddenShelves, Setting::ShelfOrder]),
     ("Display", &[Setting::Covers, Setting::Images, Setting::Colors, Setting::Accent, Setting::Icons]),
     ("Power", &[Setting::PowerSaving]),
     ("Notifications and updates", &[Setting::Notifications, Setting::UpdateCheck]),
@@ -199,6 +230,7 @@ impl Setting {
             Setting::Crossfade => "Crossfade",
             Setting::Normalize => "Normalize volume",
             Setting::HiddenShelves => "Hidden shelves",
+            Setting::ShelfOrder => "Shelf order",
             Setting::Covers => "Cover art",
             Setting::Images => "Cover images",
             Setting::Colors => "Colors",
@@ -215,6 +247,9 @@ impl Setting {
             Setting::Crossfade => "Let songs fade into each other.",
             Setting::Normalize => "Play every song at about the same loudness.",
             Setting::HiddenShelves => "Shelves you hid from Home with its menu. Enter shows them all again.",
+            Setting::ShelfOrder => {
+                "Shelves you moved to the top or bottom of Home with its menu. Enter puts them back."
+            }
             Setting::Covers => "Turn off to save memory and processor time on slower computers.",
             Setting::Images => "How covers reach the terminal. Blocks work in every terminal.",
             Setting::Colors => "Auto follows Omarchy's theme; Terminal takes the terminal's background and text.",
@@ -445,6 +480,24 @@ mod tests {
                 assert_eq!(round_trip(&preferences), preferences, "{setting:?} after {steps} steps");
             }
         }
+    }
+
+    #[test]
+    fn moved_shelves_survive_a_restart_and_go_back_together() {
+        let mut preferences = Preferences::default();
+        preferences.shelves.top = vec!["Quick picks".into(), "Forgotten favorites".into()];
+        assert_eq!(round_trip(&preferences), preferences);
+        let (key, value) = preferences.entry(Setting::ShelfOrder);
+        assert_eq!(
+            format!("{key} = {}", value.unwrap()),
+            r#"shelf_order = { top = ["Quick picks", "Forgotten favorites"] }"#
+        );
+        preferences.shelves.bottom = vec!["Covers and remixes".into()];
+        assert_eq!(round_trip(&preferences), preferences);
+        assert_eq!(preferences.value(Setting::ShelfOrder), "3 moved");
+        preferences.step(Setting::ShelfOrder, true);
+        assert_eq!(preferences.value(Setting::ShelfOrder), "As sent");
+        assert!(preferences.entry(Setting::ShelfOrder).1.is_none());
     }
 
     #[test]

@@ -75,6 +75,8 @@ pub enum MenuAction {
     GoToArtist,
     CopyLink,
     HideShelf,
+    ShelfToTop,
+    ShelfToBottom,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

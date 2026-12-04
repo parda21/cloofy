@@ -204,6 +204,11 @@ impl App {
                     self.hide_shelf(title);
                 }
             }
+            MenuAction::ShelfToTop | MenuAction::ShelfToBottom => {
+                if let Some(title) = target.shelf {
+                    self.move_shelf(title, action == MenuAction::ShelfToTop);
+                }
+            }
         }
     }
 
@@ -392,6 +397,8 @@ fn menu_items(target: &ContextTarget, saved: bool) -> Vec<(MenuAction, String)> 
         add(MenuAction::CopyLink, i.link, "Copy link");
     }
     if target.shelf.is_some() {
+        add(MenuAction::ShelfToTop, i.to_top, "Move shelf to the top");
+        add(MenuAction::ShelfToBottom, i.to_bottom, "Move shelf to the bottom");
         add(MenuAction::HideShelf, i.remove, "Hide this shelf");
     }
     items

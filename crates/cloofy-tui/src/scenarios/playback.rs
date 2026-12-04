@@ -305,3 +305,45 @@ async fn a_hidden_shelf_stays_away_until_settings_brings_it_back() {
     h.press(KeyCode::Esc).await;
     assert!(h.shows("YouTube Music Song 4") && h.shows("For you"), "{}", h.screen());
 }
+
+/// A shelf moved from its menu (#31) keeps its place when Home loads again, until Settings puts
+/// it back.
+#[tokio::test]
+async fn a_moved_shelf_keeps_its_place_until_settings_puts_it_back() {
+    let mut h = Harness::fakes(&[YOUTUBE]).await;
+    // Tall enough for both shelves, wherever the selection is.
+    h.resize(120, 70).await;
+    // Quick picks has the Play all, For you the line above its title.
+    let picks_first = |h: &Harness| {
+        let (picks, for_you) = (h.find("Play all"), h.find("MADE FOR YOU"));
+        assert!(picks.is_some() && for_you.is_some(), "{}", h.screen());
+        picks.unwrap().1 < for_you.unwrap().1
+    };
+    assert!(picks_first(&h), "{}", h.screen());
+    h.press(Char('.')).await.click_on("Move shelf to the bottom").await;
+    assert!(!picks_first(&h), "{}", h.screen());
+    assert!(h.shows("Moved “Quick picks” to the bottom · Settings puts it back"), "{}", h.screen());
+
+    // Home loaded again keeps it there.
+    h.press(Char('S')).await.press(Char('S')).await;
+    h.wait(Duration::from_secs(600)).await.press(Char('1')).await;
+    assert!(!picks_first(&h), "{}", h.screen());
+
+    // To the top again, from the shelf where it is now.
+    h.press(Char('.')).await.click_on("Move shelf to the top").await;
+    assert!(picks_first(&h), "{}", h.screen());
+    // The selection went along with it; For you is the shelf below its column of four songs.
+    for _ in 0..4 {
+        h.press(KeyCode::Down).await;
+    }
+    h.press(Char('.')).await.click_on("Move shelf to the top").await;
+    assert!(h.shows("Moved “For you” to the top"), "{}", h.screen());
+    assert!(!picks_first(&h), "{}", h.screen());
+
+    h.press(Char(',')).await.click_on("Shelf order").await;
+    assert!(h.shows("2 moved"), "{}", h.screen());
+    h.press(Enter).await;
+    assert!(h.shows("As sent"), "{}", h.screen());
+    h.press(KeyCode::Esc).await;
+    assert!(picks_first(&h), "{}", h.screen());
+}

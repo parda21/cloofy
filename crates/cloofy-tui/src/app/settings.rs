@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use cloofy_core::config;
+use cloofy_core::{config, home::ShelfLayout};
 use crossterm::event::{KeyCode, KeyEvent};
 
 use super::{App, COVER_SIZE, Focus, ImageSlot};
@@ -87,7 +87,7 @@ impl App {
                     player.set_normalize(self.prefs.normalize);
                 }
             }
-            Setting::HiddenShelves => self.show_hidden_shelves(),
+            Setting::HiddenShelves | Setting::ShelfOrder => self.arrange_homes(),
             Setting::Covers if self.prefs.covers => {
                 if let Some(url) = self.now.track.as_ref().and_then(|t| t.cover_url.clone()) {
                     self.load_cover(url);
@@ -143,45 +143,62 @@ impl App {
 
     /// Leaves the shelf titled `title` out of Home from now on, here and after a restart.
     pub(super) fn hide_shelf(&mut self, title: String) {
-        if !self.prefs.hidden_shelves.iter().any(|hidden| hidden.eq_ignore_ascii_case(&title)) {
-            self.prefs.hidden_shelves.push(title.clone());
+        let shelves = &mut self.prefs.shelves;
+        if !shelves.hidden.iter().any(|hidden| ShelfLayout::same(hidden, &title)) {
+            shelves.hidden.push(title.clone());
         }
-        let hidden = self.prefs.hidden_shelves.clone();
-        // The other services' pages too: a title may be on more than one Home.
-        let parked = self.parked.values_mut().flat_map(super::browsing::Browsing::views_mut);
-        for view in std::iter::once(&mut self.view).chain(self.history.iter_mut()).chain(parked) {
-            if let View::Home(home) = view {
-                home.hide_shelves(&hidden);
-            }
+        self.arrange_homes();
+        if self.save_setting(Setting::HiddenShelves) {
+            self.notice(format!("Hid “{title}” · Settings brings it back"));
         }
-        self.save_setting(Setting::HiddenShelves);
-        self.notice(format!("Hid “{title}” · Settings brings it back"));
     }
 
-    /// With no shelf hidden any more: Home shows what it was loaded with. A chip's Home has
-    /// them back the next time it loads.
-    fn show_hidden_shelves(&mut self) {
+    /// Shows the shelf titled `title` first on Home from now on, above those moved there
+    /// before, or last, below them; here and after a restart.
+    pub(super) fn move_shelf(&mut self, title: String, top: bool) {
+        let shelves = &mut self.prefs.shelves;
+        shelves.top.retain(|moved| !ShelfLayout::same(moved, &title));
+        shelves.bottom.retain(|moved| !ShelfLayout::same(moved, &title));
+        if top {
+            shelves.top.insert(0, title.clone());
+        } else {
+            shelves.bottom.push(title.clone());
+        }
+        self.arrange_homes();
+        // A setting that couldn't be saved says so instead.
+        if self.save_setting(Setting::ShelfOrder) {
+            let place = if top { "top" } else { "bottom" };
+            self.notice(format!("Moved “{title}” to the {place} · Settings puts it back"));
+        }
+    }
+
+    /// Arranges every Home shown, of every service, as the settings say: a title may be on
+    /// more than one Home.
+    fn arrange_homes(&mut self) {
+        let layout = self.prefs.shelves.clone();
         for parked in self.parked.values_mut() {
-            parked.show_whole_home();
+            parked.arrange_home(&layout);
         }
-        let Some(home) = self.home_cache.clone() else { return };
         for view in std::iter::once(&mut self.view).chain(self.history.iter_mut()) {
-            if let View::Home(shown) = view
-                && shown.is_whole()
-            {
-                shown.set_home(home.clone());
+            if let View::Home(home) = view {
+                home.arrange(&layout);
             }
         }
     }
 
-    /// Writes `setting` to the config file. The demo keeps changes until it closes.
-    pub(super) fn save_setting(&mut self, setting: Setting) {
+    /// Writes `setting` to the config file, and says so when that fails. The demo keeps
+    /// changes until it closes. Returns whether the setting is kept.
+    pub(super) fn save_setting(&mut self, setting: Setting) -> bool {
         if self.demo {
-            return;
+            return true;
         }
         let (key, value) = self.prefs.entry(setting);
-        if let Err(err) = config::store(&self.paths, key, value) {
-            self.error(format!("{err:#}"));
+        match config::store(&self.paths, key, value) {
+            Ok(()) => true,
+            Err(err) => {
+                self.error(format!("{err:#}"));
+                false
+            }
         }
     }
 

@@ -229,6 +229,7 @@ services = ["ytmusic"]     # "spotify", "ytmusic" or both, in the switch's order
 crossfade = 6              # seconds tracks overlap, 0 to 12; off when missing
 normalize_volume = true    # every song at about the same loudness; off when missing
 hidden_shelves = ["Covers and remixes"]  # shelves Home leaves out, by title
+shelf_order = { top = ["Quick picks"], bottom = ["Covers and remixes"] }  # shelves Home shows first and last
 covers = false             # no cover art, for slower computers; on when missing
 colors = "terminal"        # "cloofy" or "terminal"; Omarchy's theme there, cloofy's own elsewhere, when missing
 accent = "violet"          # "theme", "green", "violet", "pink", "blue" or "orange"; follows the cover when missing
