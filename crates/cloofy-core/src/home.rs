@@ -13,11 +13,24 @@ pub struct Home {
 }
 
 impl Home {
-    /// This Home without the shelves titled as one of `hidden`, whatever the case. The
-    /// shortcuts at the top have no title to hide them by.
-    pub fn without_shelves(mut self, hidden: &[String]) -> Self {
-        let hidden: Vec<String> = hidden.iter().map(|title| title.trim().to_lowercase()).collect();
-        self.shelves.retain(|shelf| shelf.shortcuts || !hidden.contains(&shelf.title.trim().to_lowercase()));
+    /// This Home as the user arranged it: without the shelves titled as one of the hidden ones,
+    /// whatever the case, and with the ones moved to the top or bottom there, in the order of
+    /// their lists. The shortcuts stay first and can't be hidden, having no title. The other
+    /// shelves keep the service's order.
+    pub fn arranged(mut self, layout: &ShelfLayout) -> Self {
+        let hidden = keys(&layout.hidden);
+        let (top, bottom) = (keys(&layout.top), keys(&layout.bottom));
+        self.shelves.retain(|shelf| shelf.shortcuts || !hidden.contains(&key(&shelf.title)));
+        self.shelves.sort_by_key(|shelf| {
+            let title = key(&shelf.title);
+            let rank = |list: &[String]| list.iter().position(|t| *t == title);
+            match (shelf.shortcuts, rank(&top), rank(&bottom)) {
+                (true, _, _) => (0, 0),
+                (_, Some(place), _) => (1, place),
+                (_, _, Some(place)) => (3, place),
+                _ => (2, 0),
+            }
+        });
         self
     }
 
@@ -25,6 +38,32 @@ impl Home {
     pub fn chip(&self) -> Option<&Chip> {
         self.chips.iter().find(|chip| chip.selected)
     }
+}
+
+/// How the user arranged the shelves of Home, by their titles.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ShelfLayout {
+    /// Shelves left out.
+    pub hidden: Vec<String>,
+    /// Shelves shown first, in this order.
+    pub top: Vec<String>,
+    /// Shelves shown last, in this order.
+    pub bottom: Vec<String>,
+}
+
+impl ShelfLayout {
+    /// Whether two titles name the same shelf: whatever the case and the spaces around.
+    pub fn same(a: &str, b: &str) -> bool {
+        key(a) == key(b)
+    }
+}
+
+fn key(title: &str) -> String {
+    title.trim().to_lowercase()
+}
+
+fn keys(titles: &[String]) -> Vec<String> {
+    titles.iter().map(|title| key(title)).filter(|title| !title.is_empty()).collect()
 }
 
 /// A mood or kind of music Home can be narrowed to, e.g. "Relax".
@@ -92,16 +131,51 @@ impl HomeItem {
 mod tests {
     use super::*;
 
+    fn shelf(title: &str, shortcuts: bool) -> Shelf {
+        Shelf { title: title.into(), shortcuts, ..Shelf::default() }
+    }
+
+    fn titles(home: &Home) -> Vec<&str> {
+        home.shelves.iter().map(|shelf| shelf.title.as_str()).collect()
+    }
+
     #[test]
     fn hidden_shelves_go_by_title_and_the_shortcuts_stay() {
-        let shelf = |title: &str, shortcuts| Shelf { title: title.into(), shortcuts, ..Shelf::default() };
         let home = Home {
             shelves: vec![shelf("", true), shelf("Covers and remixes", false), shelf("Quick picks", false)],
             ..Home::default()
         };
-        let shown = home.clone().without_shelves(&["covers and Remixes ".into(), String::new()]);
-        let titles: Vec<&str> = shown.shelves.iter().map(|shelf| shelf.title.as_str()).collect();
-        assert_eq!(titles, ["", "Quick picks"]);
-        assert_eq!(home.without_shelves(&[]).shelves.len(), 3);
+        let layout =
+            ShelfLayout { hidden: vec!["covers and Remixes ".into(), String::new()], ..ShelfLayout::default() };
+        assert_eq!(titles(&home.clone().arranged(&layout)), ["", "Quick picks"]);
+        assert_eq!(home.arranged(&ShelfLayout::default()).shelves.len(), 3);
+    }
+
+    /// #31: "Covers and remixes" always came first.
+    #[test]
+    fn moved_shelves_go_to_the_top_or_bottom_in_the_order_of_their_lists() {
+        let home = Home {
+            shelves: [
+                "",
+                "Covers and remixes",
+                "Quick picks",
+                "Mixed for you",
+                "Albums for you",
+                "Forgotten favorites",
+            ]
+            .iter()
+            .map(|title| shelf(title, title.is_empty()))
+            .collect(),
+            ..Home::default()
+        };
+        let layout = ShelfLayout {
+            hidden: vec!["Albums for you".into()],
+            top: vec!["forgotten favorites".into(), "Quick picks".into(), "Not on this Home".into()],
+            bottom: vec!["Covers and remixes ".into()],
+        };
+        assert_eq!(
+            titles(&home.arranged(&layout)),
+            ["", "Forgotten favorites", "Quick picks", "Mixed for you", "Covers and remixes"]
+        );
     }
 }

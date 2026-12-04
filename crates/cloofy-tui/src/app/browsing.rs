@@ -7,7 +7,7 @@ use std::collections::HashMap;
 
 use cloofy_core::{
     catalog::{AlbumInfo, ArtistInfo, PlaylistInfo, ShowInfo, User},
-    home::{Home, ItemKind},
+    home::{Home, ItemKind, ShelfLayout},
 };
 
 use super::{App, Focus, LIBRARY_PARTS, LibraryFilter};
@@ -80,15 +80,12 @@ impl Browsing {
         std::iter::once(&mut self.view).chain(self.history.iter_mut())
     }
 
-    /// Shows this service's Home as it was loaded, on its pages that show the whole Home: for
-    /// when no shelf is hidden any more.
-    pub(super) fn show_whole_home(&mut self) {
-        let Some(home) = self.home_cache.clone() else { return };
-        for view in std::iter::once(&mut self.view).chain(self.history.iter_mut()) {
-            if let View::Home(shown) = view
-                && shown.is_whole()
-            {
-                shown.set_home(home.clone());
+    /// Arranges this service's Home pages as `layout` says, see [`HomeView::arrange`].
+    pub(super) fn arrange_home(&mut self, layout: &ShelfLayout) {
+        let loaded = self.home_cache.clone();
+        for view in self.views_mut() {
+            if let View::Home(home) = view {
+                home.arrange(loaded.as_ref(), layout);
             }
         }
     }

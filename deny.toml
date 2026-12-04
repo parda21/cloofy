@@ -5,6 +5,11 @@ targets = ["aarch64-apple-darwin", "x86_64-apple-darwin", "x86_64-unknown-linux-
 all-features = true
 
 [advisories]
+ignore = [
+    # Unmaintained, with no fixed version: only oauth2 uses it, which librespot signs in to
+    # Spotify with. Gone once oauth2 moves on from it.
+    { id = "RUSTSEC-2026-0543", reason = "chrono is unmaintained; only oauth2 uses it, for Spotify's sign-in" },
+]
 
 [bans]
 multiple-versions = "allow"

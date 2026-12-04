@@ -36,6 +36,9 @@ pub struct Icons {
     pub more: &'static str,
     /// Open the library as a full page.
     pub expand: &'static str,
+    /// Move a shelf to the top or bottom of Home.
+    pub to_top: &'static str,
+    pub to_bottom: &'static str,
     /// Page a shelf sideways.
     pub chevron_left: &'static str,
     pub chevron_right: &'static str,
@@ -82,6 +85,8 @@ const NERD: Icons = Icons {
     link: "\u{F0339}",
     more: "\u{F01D8}",
     expand: "\u{F0616}",
+    to_top: "\u{F0623}",
+    to_bottom: "\u{F0621}",
     chevron_left: "\u{F0141}",
     chevron_right: "\u{F0142}",
     speaker: "\u{F04C3}",
@@ -123,6 +128,8 @@ const TEXT: Icons = Icons {
     link: "⧉",
     more: "···",
     expand: "⤢",
+    to_top: "⤒",
+    to_bottom: "⤓",
     chevron_left: "‹",
     chevron_right: "›",
     speaker: "◉",

@@ -3,7 +3,7 @@ use std::{collections::HashMap, ops::Range};
 use cloofy_core::{
     artist::{ArtistPage, TopTrack},
     catalog::{AlbumInfo, ArtistInfo, PlaylistInfo, SearchResults, Track},
-    home::{Chip, Home, HomeItem},
+    home::{Chip, Home, HomeItem, ShelfLayout},
 };
 
 use crate::clock::Instant;
@@ -458,14 +458,15 @@ impl HomeView {
         self.filter.is_none()
     }
 
-    /// Takes the shelves titled as one of `hidden` out of the Home shown.
-    pub fn hide_shelves(&mut self, hidden: &[String]) {
-        if let Some(home) = self.home.clone() {
-            // A chip's Home may still be on its way: what it falls back to and the wait stay.
-            let (fallback, loading) = (self.fallback.clone(), self.loading);
-            self.set_home(home.without_shelves(hidden));
-            (self.fallback, self.loading) = (fallback, loading);
-        }
+    /// Arranges the shelves shown as `layout` says. The whole Home starts again from `loaded`,
+    /// as it came from the service, so shelves no longer hidden come back; a chip's Home from
+    /// what it shows.
+    pub fn arrange(&mut self, loaded: Option<&Home>, layout: &ShelfLayout) {
+        let Some(home) = loaded.filter(|_| self.is_whole()).or(self.home.as_ref()).cloned() else { return };
+        // A chip's Home may still be on its way: what it falls back to and the wait stay.
+        let (fallback, loading) = (self.fallback.clone(), self.loading);
+        self.set_home(home.arranged(layout));
+        (self.fallback, self.loading) = (fallback, loading);
     }
 
     /// Shows a newer Home. Shelves and cards are found again by URI, so the selection and

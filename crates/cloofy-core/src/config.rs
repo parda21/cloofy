@@ -2,8 +2,8 @@ use std::{fs, io, path::Path};
 
 use anyhow::{Context, Result, bail};
 use serde::Deserialize;
-/// A value to [`store`] in the config file.
-pub use toml_edit::Value;
+/// A value, or a table of them, to [`store`] in the config file.
+pub use toml_edit::{InlineTable, Value};
 
 use crate::{paths::Paths, service::Service};
 
@@ -18,6 +18,8 @@ pub struct Config {
     pub normalize_volume: Option<bool>,
     /// Titles of the shelves Home leaves out, such as `["Covers and remixes"]`.
     pub hidden_shelves: Option<Vec<String>>,
+    /// Titles of the shelves Home shows first and last: `{ top = ["Quick picks"], bottom = [...] }`.
+    pub shelf_order: Option<ShelfOrder>,
     /// `"nerd"` or `"text"`; detected from the terminal when missing.
     pub icons: Option<String>,
     /// `"keychain"` keeps sign-ins in the system's keychain; files when missing.
@@ -41,6 +43,14 @@ pub struct Config {
     /// The music services to use, by key: `["spotify", "ytmusic"]`. The installer writes it;
     /// every service built in when missing.
     pub services: Option<Vec<String>>,
+}
+
+/// The shelves moved to the top or bottom of Home, by title, in the order shown.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct ShelfOrder {
+    pub top: Vec<String>,
+    pub bottom: Vec<String>,
 }
 
 impl Config {

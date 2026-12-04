@@ -11,6 +11,8 @@ Signed out, Home, search, artist, album and playlist pages, lyrics and song radi
 
 Home is YouTube Music's own: Quick picks, mixes, new releases and playlists on shelves, with chips for moods like Relax, Workout or Focus above them. A chip shows the Home of that mood, and picked again the whole Home. <kbd>↑</kbd> from the first shelf reaches the chips, and <kbd>←</kbd> <kbd>→</kbd> move along them.
 
+The menu of anything on a shelf (<kbd>.</kbd> or a right-click) moves the shelf to the top or bottom of Home, or hides it. It stays there after a restart, and **Shelf order** and **Hidden shelves** on the Settings page put everything back.
+
 Quick picks show as songs in columns of four, as on music.youtube.com: <kbd>↑</kbd> <kbd>↓</kbd> move within a column, <kbd>←</kbd> <kbd>→</kbd> from column to column. A song plays at once, with its radio after it, and **Play all** plays the shelf in order.
 
 ## Playing
